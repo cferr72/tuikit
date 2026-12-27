@@ -1240,7 +1240,10 @@ tuikit/
 │               _draw, _input, _complete (path completion), _multi (ShowOpenMulti:
 │               Ctrl/Shift+click, Space, Shift+cursor keys, Ctrl+A mark files,
 │               Ctrl+cursor keys move keeping the marks; listed quoted in the
-│               name field, whose last open name Tab completes), and
+│               name field, whose last open name Tab completes), ShowFolder
+│               (directory-only browsing), folder_picker.go (ShowNativeFolder:
+│               the desktop folder picker on the host's Runner, one at a time,
+│               falling back to ShowFolder), and
 │               file_system.go:
 │               the FileSystem it browses (LocalFileSystem by default; Windows/
 │               Posix path rules for a remote one — see ShowOpenOn/ShowSaveOn,
@@ -1390,7 +1393,7 @@ tuikit/
 │               mockscreen.go (NewMockScreen: tcell's own screen on a mock
 │               terminal), events.go (Key/Rune/Mouse/Press/Release builders)
 ├── propsheet/  PropertySheet — multi-page editable properties dialog framework
-│             — doc.go, common.go, rows.go (Section/Note/Hint/Static),
+│             — doc.go, common.go, rows.go (Section/Note/Label/Hint/Static),
 │               textrow.go, choicerows.go (Check/Select/Radio),
 │               preservingselect.go (SelectPreserving/PreservingItems: a
 │               Select that shows a value its list lacks, with a stand-in

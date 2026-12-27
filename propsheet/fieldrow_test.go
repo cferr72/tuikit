@@ -15,6 +15,28 @@ type countedFocusField struct {
 	focusCalls int
 }
 
+// A Label caption draws as a field's own label does, a Note dimmed.
+func TestLabelRowMatchesAFieldLabel(t *testing.T) {
+	form := NewForm(Label("Caption"), NewFieldRow(widgets.NewInputField("Field:", 10, false)), Note("Hint"))
+	s := tuikittest.NewScreen(40, 6)
+	form.SetBounds(0, 0, 40, 6)
+	form.Draw(s)
+	style := func(text string) tcell.Style {
+		x, y, ok := s.Find(text)
+		if !ok {
+			t.Fatalf("%q not drawn", text)
+		}
+		_, st, _ := s.Get(x, y)
+		return st
+	}
+	if label, field := style("Caption"), style("Field:"); label != field {
+		t.Errorf("Label style %v, field label %v", label, field)
+	}
+	if style("Hint") == style("Field:") {
+		t.Error("Note is no longer dimmed")
+	}
+}
+
 func (f *countedFocusField) Focus(v bool) {
 	f.focusCalls++
 	f.InputField.Focus(v)

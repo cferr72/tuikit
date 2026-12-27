@@ -112,6 +112,48 @@ func TestFileDialogShowSaveFocusesNameField(t *testing.T) {
 	}
 }
 
+func TestFileDialogChoosesCurrentFolder(t *testing.T) {
+	d, dir := newTestFileDialog(t)
+	var chosen string
+	d.ShowFolder("Choose a folder", dir, func(path string) { chosen = path })
+	if d.dir != dir || len(d.entries) != 3 {
+		t.Fatalf("listing %q = %v, want only directories in %q", d.dir, d.entries, dir)
+	}
+	d.HandleKey(tuikittest.Key(tcell.KeyDown))
+	d.HandleKey(tuikittest.Key(tcell.KeyEnter))
+	if !d.Visible() || chosen != "" {
+		t.Fatal("entering a directory should browse, not confirm")
+	}
+	d.HandleKey(tuikittest.Key(tcell.KeyTab))
+	d.HandleKey(tuikittest.Key(tcell.KeyEnter))
+	if want := filepath.Join(dir, "docs"); chosen != want || d.Visible() {
+		t.Fatalf("chosen=%q, visible=%v; want %q and closed", chosen, d.Visible(), want)
+	}
+	d.ShowFolder("Choose a folder", dir, func(path string) { t.Fatalf("cancel chose %q", path) })
+	d.pathField.SetValue(filepath.Join(dir, "src", "..", "main.go"))
+	d.setFocus(ffPath)
+	d.HandleKey(tuikittest.Key(tcell.KeyEnter))
+	if d.dir != dir || d.listErr != "" || d.focus != ffList {
+		t.Fatalf("a typed file path listed %q (err %q), want its folder %q", d.dir, d.listErr, dir)
+	}
+	d.HandleKey(tuikittest.Key(tcell.KeyEscape))
+	if d.Visible() {
+		t.Fatal("Escape did not close the picker")
+	}
+}
+
+// A start path naming a directory opens in it, separator or not.
+func TestFileDialogStartsInDirectoryPath(t *testing.T) {
+	d, dir := newTestFileDialog(t)
+	src := filepath.Join(dir, "src")
+	for _, start := range []string{src, src + string(filepath.Separator)} {
+		d.ShowOpen("Open", start, nil)
+		if d.dir != src || d.nameField.Value() != "" {
+			t.Fatalf("ShowOpen(%q) listed %q with name %q, want %q", start, d.dir, d.nameField.Value(), src)
+		}
+	}
+}
+
 func TestFileDialogEnterOnFileChooses(t *testing.T) {
 	d, dir := newTestFileDialog(t)
 	var chosen string
@@ -512,7 +554,11 @@ func TestFileDialogClickSelectsDoubleClickOpens(t *testing.T) {
 // BG9: a press on the old listing's row and one on the new listing's same row
 // are not a double-click: click a folder, open it with Enter, click again.
 func TestFileDialogClickDoesNotPairAcrossListings(t *testing.T) {
-	d, _ := newPlacedFileDialog(t)
+	d, dir := newPlacedFileDialog(t)
+	// docs, the first folder listed, gets a subfolder on the row it is on.
+	if err := os.Mkdir(filepath.Join(dir, "docs", "inner"), 0755); err != nil {
+		t.Fatal(err)
+	}
 	lr := d.listRect()
 	sub := -1
 	for i, e := range d.entries {

@@ -57,18 +57,23 @@ func (r *SectionRow) Draw(s tcell.Screen, focused bool) {
 // Note — non-focusable, word-wrapped dim text
 // ---------------------------------------------------------------------------
 
-// NoteRow is the row Note returns. It is exported for DynamicNote, the one
-// kind of note a page rewrites after building it.
+// NoteRow is the row Note and Label return. It is exported for DynamicNote,
+// the one kind of note a page rewrites after building it.
 type NoteRow struct {
 	text       string
 	lines      []string
 	x, y, w    int
 	drawHeight int
 	pane       bool
+	label      bool // Label: drawn as a field label, not dimmed
 }
 
 // Note returns a non-focusable row of word-wrapped, dimmed text.
 func Note(text string) Row { return &NoteRow{text: text, drawHeight: -1} }
+
+// Label returns a non-focusable row of word-wrapped text in the style of a
+// field's own label, for a caption above a field too wide to share its line.
+func Label(text string) Row { return &NoteRow{text: text, drawHeight: -1, label: true} }
 
 // DynamicNote returns a Note whose text the page replaces with SetText (a
 // description that follows a picker, too long for a HintRow's two lines). The
@@ -91,7 +96,9 @@ func (r *NoteRow) Focusable() bool { return false }
 func (r *NoteRow) setPane(v bool)  { r.pane = v }
 func (r *NoteRow) Draw(s tcell.Screen, focused bool) {
 	st := theme.StyleDialogDim()
-	if r.pane {
+	if r.label {
+		st = theme.StyleDialog()
+	} else if r.pane {
 		st = theme.StylePropertyPaneLabel()
 	}
 	lines := r.lines
