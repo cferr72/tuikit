@@ -99,7 +99,11 @@ func (d *FileDialog) HandleKey(ev *tcell.EventKey) bool {
 				}
 			}
 		}
-		d.setFocus((d.focus + dir + 4) % 4)
+		next := (d.focus + dir + 4) % 4
+		if d.mode == FileDialogFolder && next == ffName {
+			next += dir
+		}
+		d.setFocus(next)
 		return true
 	}
 	switch ev.Key() {
@@ -174,7 +178,7 @@ func (d *FileDialog) HandleMouse(ev *tcell.EventMouse) bool {
 			d.drag.Claim(d.pathField, ev)
 			return true
 		}
-		if d.nameField.HitTest(mx, my) {
+		if d.mode != FileDialogFolder && d.nameField.HitTest(mx, my) {
 			d.setFocus(ffName)
 			d.drag.Claim(d.nameField, ev)
 			return true

@@ -69,8 +69,10 @@ func (d *FileDialog) Draw(s tcell.Screen) {
 		}
 	}
 
-	d.nameField.SetBounds(contentX, inner.Y+fileListRows+5)
-	d.nameField.Draw(s)
+	if d.mode != FileDialogFolder {
+		d.nameField.SetBounds(contentX, inner.Y+fileListRows+5)
+		d.nameField.Draw(s)
+	}
 
 	d.DrawSeparator(s)
 	d.DrawButtons(s, d.buttonLabels(), d.btnFocus)

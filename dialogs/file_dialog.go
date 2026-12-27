@@ -10,13 +10,15 @@ import (
 	"github.com/radix29/tuikit/widgets"
 )
 
-// FileDialogMode selects Open (pick an existing file) or Save (pick or
-// confirm a destination path) behaviour for FileDialog.
+// FileDialogMode selects Open (pick an existing file), Save (pick or confirm a
+// destination path) or Folder (pick a directory: files are not listed and
+// there is no file name field) behaviour for FileDialog.
 type FileDialogMode int
 
 const (
 	FileDialogOpen FileDialogMode = iota
 	FileDialogSave
+	FileDialogFolder
 )
 
 // Geometry: fileDialogW/H size the dialog, fileListRows is how many entries are
@@ -38,11 +40,13 @@ const (
 	ffButtons
 )
 
-// FileDialog is a generic Open/Save file picker: a persistent path bar, a
-// scrollable Name/Size/Modified listing and a filename field, with shell-style
-// Tab completion on both text fields. It reaches the filesystem only through a
-// FileSystem (no os/filepath calls, no SQL Server knowledge), so one instance
-// serves local (ShowOpen/ShowSave) and remote (ShowOpenOn/ShowSaveOn) hosts.
+// FileDialog is a generic Open/Save file and folder picker: a persistent path
+// bar, a scrollable Name/Size/Modified listing and a filename field (not in
+// Folder mode), with shell-style Tab completion on both text fields. It reaches
+// the filesystem only through a FileSystem (no os/filepath calls, no SQL Server
+// knowledge), so one instance serves local (ShowOpen/ShowSave/ShowFolder) and
+// remote (ShowOpenOn/ShowSaveOn) hosts. ShowNativeFolder (folder_picker.go)
+// prefers the desktop's own folder picker and falls back to ShowFolder.
 type FileDialog struct {
 	ModalDialog
 
@@ -90,6 +94,9 @@ type FileDialog struct {
 	focus    int
 	btnFocus int
 
+	// nativePending is set while ShowNativeFolder's desktop picker is up.
+	nativePending bool
+
 	// OnChoose fires once the user confirms a file (Open) or destination path
 	// (Save) — in Save mode, after any OnConfirmOverwrite round-trip.
 	OnChoose func(path string)
@@ -118,7 +125,8 @@ func NewFileDialog() *FileDialog {
 
 // ShowOpen configures the dialog to pick an existing file for reading and
 // displays it. startPath seeds the initial directory and, if it names a file,
-// the initial selection; "" means the working directory.
+// the initial selection; an existing directory opens in it, and "" means the
+// working directory.
 func (d *FileDialog) ShowOpen(title, startPath string, onChoose func(path string)) {
 	d.ShowOpenOn(LocalFileSystem{}, title, startPath, onChoose)
 }
@@ -137,6 +145,13 @@ func (d *FileDialog) ShowSave(title, startPath string, onChoose func(path string
 // ShowSaveOn is ShowSave against fs instead of the local machine.
 func (d *FileDialog) ShowSaveOn(fs FileSystem, title, startPath string, onChoose func(path string)) {
 	d.showSingle(FileDialogSave, fs, title, startPath, ffName, onChoose)
+}
+
+// ShowFolder browses local directories, starting in dir ("" = the working
+// directory). Enter descends into a directory; the Select Folder button
+// confirms the directory currently listed.
+func (d *FileDialog) ShowFolder(title, dir string, onChoose func(path string)) {
+	d.showSingle(FileDialogFolder, LocalFileSystem{}, title, dir, ffList, onChoose)
 }
 
 // showSingle shows the dialog to pick one path, dropping the callback a
@@ -230,11 +245,19 @@ func (d *FileDialog) entryFor(path string) (FileEntry, bool) {
 
 // splitStartPath separates a caller-supplied initial path into a directory to
 // open and a filename to preselect. "", a bare filename and a full path are all
-// valid.
+// valid. A local path naming an existing directory opens in it, with or without
+// a trailing separator; a BlockingFileSystem is not asked (a network round trip
+// for callers that pass a file path anyway), so there only a trailing separator
+// marks a directory.
 func (d *FileDialog) splitStartPath(startPath string) (dir, name string) {
 	fs := d.FileSystem()
 	if startPath == "" {
 		return fs.Default(), ""
+	}
+	if b, ok := fs.(BlockingFileSystem); !ok || !b.Blocking() {
+		if exists, isDir, err := fs.Exists(startPath); err == nil && exists && isDir {
+			return startPath, ""
+		}
 	}
 	if dirPart, base := fs.Split(startPath); dirPart != "" {
 		return dirPart, base
@@ -275,7 +298,7 @@ func (d *FileDialog) loadDir(dir string) {
 		}
 		if e.IsDir {
 			dirs = append(dirs, e)
-		} else {
+		} else if d.mode != FileDialogFolder {
 			files = append(files, e)
 		}
 	}
@@ -333,6 +356,8 @@ func (d *FileDialog) buttonLabels() []string {
 	label := Strings.Open
 	if d.mode == FileDialogSave {
 		label = Strings.Save
+	} else if d.mode == FileDialogFolder {
+		label = Strings.SelectFolder
 	}
 	return []string{label, Strings.Cancel}
 }
@@ -397,6 +422,11 @@ func (d *FileDialog) navigateTyped() {
 	}
 	if isFile {
 		dir, name := fs.Split(target)
+		if d.mode == FileDialogFolder {
+			d.loadDir(dir)
+			d.setFocus(ffList)
+			return
+		}
 		d.loadDir(dir)
 		d.nameField.SetValue(name)
 		d.selectByName(name)
@@ -578,6 +608,12 @@ func (d *FileDialog) cancel() {
 
 func (d *FileDialog) activateButton() {
 	if d.btnFocus == 0 {
+		if d.mode == FileDialogFolder {
+			if d.dir != "" && d.listErr == "" {
+				d.choose(d.dir)
+			}
+			return
+		}
 		d.confirmChoice()
 	} else {
 		d.cancel()
@@ -591,7 +627,7 @@ func (d *FileDialog) FocusClipboardTargetAt(x, y int) bool {
 	switch {
 	case d.pathField.HitTest(x, y):
 		d.setFocus(ffPath)
-	case d.nameField.HitTest(x, y):
+	case d.mode != FileDialogFolder && d.nameField.HitTest(x, y):
 		d.setFocus(ffName)
 	default:
 		return false

@@ -34,6 +34,7 @@ var Strings = struct {
 	// FileDialog: field labels, column headers, a folder's size cell, and the
 	// busy line while a folder lists (%s is the folder).
 	PathLabel, FileLabel     string
+	SelectFolder             string
 	NameCol, SizeCol, ModCol string
 	DirSize, Listing         string
 	PropertyCol, ValueCol    string // PropertiesDialog's column headers
@@ -89,15 +90,16 @@ var Strings = struct {
 	TaskCompleted:  "Completed successfully.",
 	TaskHide:       "Hide",
 
-	PathLabel:   "Path:",
-	FileLabel:   "File:",
-	NameCol:     "Name",
-	SizeCol:     "Size",
-	ModCol:      "Modified",
-	DirSize:     "DIR",
-	Listing:     "Listing %s ...",
-	PropertyCol: "Property",
-	ValueCol:    "Value",
+	PathLabel:    "Path:",
+	FileLabel:    "File:",
+	SelectFolder: "Select Folder",
+	NameCol:      "Name",
+	SizeCol:      "Size",
+	ModCol:       "Modified",
+	DirSize:      "DIR",
+	Listing:      "Listing %s ...",
+	PropertyCol:  "Property",
+	ValueCol:     "Value",
 
 	FindTitle:            "Find",
 	ReplaceTitle:         "Replace",
