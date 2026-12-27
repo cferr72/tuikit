@@ -147,3 +147,44 @@ func TestHeaderBarActionAfterLeftKeepsRightAfterIt(t *testing.T) {
 		t.Fatalf("long Left displaced the action:\n%s", s.Snapshot())
 	}
 }
+
+// The badge outlasts Left and Right on a narrow bar, and the action's painted
+// cell stays its click target beside it.
+func TestHeaderBarBadgeKeepsItsWidth(t *testing.T) {
+	called := 0
+	header := HeaderBar{Title: true, Left: "server | sa (61) |", ActionLabel: "db ▾", Badge: "TRAN 1",
+		ActionAfterLeft: true, OnAction: func() { called++ }}
+	for _, w := range []int{60, 30, 20, 16, 10, 8} {
+		s := tuikittest.NewScreen(w, 1)
+		header.SetBounds(0, 0, w, 1)
+		header.Draw(s)
+		if got := s.Text(w-8, 0, 8); got != " TRAN 1 " || s.StyleAt(w-8, 0) != theme.StyleAlert() {
+			t.Fatalf("width %d: row = %q, want the highlighted badge at the right edge", w, s.Row(0))
+		}
+		action := header.ActionRect()
+		if w < 16 { // no room for both: the badge wins
+			if !action.IsZero() {
+				t.Fatalf("width %d: action %+v painted under the badge", w, action)
+			}
+			continue
+		}
+		if action.Right() > w-8 || s.Text(action.X, 0, action.W) != "db ▾" {
+			t.Fatalf("width %d: action %+v is not where %q paints it", w, action, s.Row(0))
+		}
+		called = 0
+		if !header.HandleMouseWithFresh(tuikittest.Press(action.X, 0), true) || called != 1 {
+			t.Fatalf("width %d: the painted action is not the click target", w)
+		}
+		if header.HandleMouseWithFresh(tuikittest.Press(w-4, 0), true) {
+			t.Fatalf("width %d: a press on the badge ran the action", w)
+		}
+	}
+
+	header.Badge = ""
+	s := tuikittest.NewScreen(30, 1)
+	header.SetBounds(0, 0, 30, 1)
+	header.Draw(s)
+	if s.StyleAt(29, 0) == theme.StyleAlert() {
+		t.Fatal("no badge left its ground behind")
+	}
+}

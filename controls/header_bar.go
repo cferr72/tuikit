@@ -31,6 +31,10 @@ type HeaderBar struct {
 	// RightContent replaces Right with an actual passive child. The header
 	// owns its bounds and reserves the same caption/action space.
 	RightContent HeaderContent
+	// Badge is a short mark on theme.StyleAlert's ground at the right edge of the
+	// first row, in Title mode too. It keeps its full width: Right, Left and,
+	// last, the action give up theirs on a narrow bar.
+	Badge string
 
 	rect core.Rect
 }
@@ -43,9 +47,26 @@ func (h *HeaderBar) SetBounds(x, y, w, height int) {
 // Bounds returns the header's rectangle.
 func (h *HeaderBar) Bounds() core.Rect { return h.rect }
 
+// badgeRect is the badge with a blank each side, or zero when there is none or
+// it does not fit.
+func (h *HeaderBar) badgeRect() core.Rect {
+	w := core.DisplayWidth(h.Badge) + 2
+	if h.Badge == "" || h.rect.H <= 0 || h.rect.W < w {
+		return core.Rect{}
+	}
+	return core.Rect{X: h.rect.Right() - w, Y: h.rect.Y, W: w, H: 1}
+}
+
+// unbadged is the header's rectangle left of the badge.
+func (h *HeaderBar) unbadged() core.Rect {
+	r := h.rect
+	r.W -= h.badgeRect().W
+	return r
+}
+
 // ActionRect shares the title-bar geometry used by Draw.
 func (h *HeaderBar) ActionRect() core.Rect {
-	rect := core.TitleBarRightRect(h.rect, h.ActionLabel)
+	rect := core.TitleBarRightRect(h.unbadged(), h.ActionLabel)
 	if h.ActionAfterLeft && !rect.IsZero() {
 		rect.X = min(rect.X, h.rect.X+2+core.DisplayWidth(h.Left))
 	}
@@ -82,6 +103,10 @@ func (h *HeaderBar) Draw(s tcell.Screen) {
 	}
 	style, leftStyle, rightStyle := h.styles()
 	core.FillRect(s, r, ' ', style)
+	if badge := h.badgeRect(); !badge.IsZero() {
+		core.DrawText(s, badge.X, badge.Y, theme.StyleAlert(), " "+h.Badge+" ")
+		r = h.unbadged()
+	}
 	action := h.ActionRect()
 	left := h.Left
 	if !action.IsZero() {
