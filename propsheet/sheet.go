@@ -180,6 +180,9 @@ type PropertySheet struct {
 	// see SetScriptOnly.
 	scriptOnly bool
 
+	// noScript drops Script Changes from the button row; see SetScriptChanges.
+	noScript bool
+
 	headerLeft, headerRight string
 	hints                   string
 	message                 string
@@ -340,6 +343,7 @@ func (p *PropertySheet) SelectPage(i int) {
 	if p.pages[i].state == PageNotLoaded && !p.applying {
 		p.startLoad(i)
 	}
+	p.focusPage()
 }
 
 func (p *PropertySheet) retireFormInput(f *Form) {
@@ -392,7 +396,19 @@ func (p *PropertySheet) SetPageForm(page, seq int, f *Form) bool {
 		f.Prepend(Note(slot.readOnly))
 		f.SetReadOnly(true)
 	}
+	if page == p.current {
+		p.focusPage()
+	}
 	return true
+}
+
+// focusPage gives the current page's form the focus the sheet's zone says it
+// has. A form arriving or shown while zoneForm is active starts blurred: without
+// this, F5 from a field left the page ignoring keys until Tab.
+func (p *PropertySheet) focusPage() {
+	if f := p.PageForm(p.current); f != nil && p.zone == zoneForm {
+		f.Focus(true)
+	}
 }
 
 // SetPageReadOnly marks page as unwritable, with reason as the sentence shown at
@@ -439,15 +455,27 @@ func (p *PropertySheet) SetScriptOnly(on bool) {
 	p.btnFocus = min(p.btnFocus, len(p.buttonLabels())-1)
 }
 
+// SetScriptChanges with false drops Script Changes from the button row, for a
+// sheet whose edits are not statements (an application's own settings). It is on
+// by default, and has no effect on a SetScriptOnly sheet.
+func (p *PropertySheet) SetScriptChanges(on bool) {
+	p.noScript = !on
+	p.btnFocus = min(p.btnFocus, len(p.buttonLabels())-1)
+}
+
 // buttons is the button row for the page on screen.
 func (p *PropertySheet) buttons() []sheetButton {
 	if p.scriptOnly {
 		return scriptOnlyButtons
 	}
+	row := sheetButtons
 	if p.current >= 0 && p.current < len(p.pages) && p.pages[p.current].readOnly != "" {
-		return readOnlyButtons
+		row = readOnlyButtons
 	}
-	return sheetButtons
+	if p.noScript {
+		return row[:len(row)-1] // Script Changes is last in both
+	}
+	return row
 }
 
 // buttonLabels is the text of buttons(), for drawing and hit-testing.

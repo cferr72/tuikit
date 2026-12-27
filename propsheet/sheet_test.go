@@ -2,6 +2,7 @@ package propsheet
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -727,6 +728,86 @@ func TestScriptOnlySheetOffersScriptAndCancel(t *testing.T) {
 	}
 	if p.Visible() {
 		t.Error("Cancel left the sheet open")
+	}
+}
+
+// TestSheetWithoutScriptChanges pins SetScriptChanges(false): the button is gone
+// from the writable and the read-only row, the rest keep their actions, and
+// focus on the dropped button moves to the last one left.
+func TestSheetWithoutScriptChanges(t *testing.T) {
+	p := newTestSheet("General", "Locked")
+	p.OnLoadPage = func(page, seq int) {
+		if page == 1 {
+			p.SetPageReadOnly(page, seq, "no rights")
+		}
+		p.SetPageForm(page, seq, NewForm(Static("Name", "srv01")))
+	}
+	p.Show()
+	p.setZone(zoneButtons)
+	p.btnFocus = len(sheetButtons) - 1
+	p.SetScriptChanges(false)
+
+	applied := false
+	p.OnApply = func() { applied = true }
+	p.OnScript = func() { t.Error("OnScript ran on a sheet without Script Changes") }
+	if got, want := p.buttonLabels(), []string{"OK", "Cancel", "Apply"}; !slices.Equal(got, want) {
+		t.Fatalf("buttons = %q, want %q", got, want)
+	}
+	p.HandleKey(tuikittest.Key(tcell.KeyRight, tcell.ModNone))
+	p.HandleKey(tuikittest.Key(tcell.KeyEnter, tcell.ModNone))
+	if !applied {
+		t.Error("Enter on the last button did not Apply")
+	}
+	p.SelectPage(1)
+	if got, want := p.buttonLabels(), []string{"Close"}; !slices.Equal(got, want) {
+		t.Errorf("read-only buttons = %q, want %q", got, want)
+	}
+	p.SetScriptChanges(true)
+	if got, want := p.buttonLabels(), []string{"Close", "Script Changes"}; !slices.Equal(got, want) {
+		t.Errorf("restored buttons = %q, want %q", got, want)
+	}
+}
+
+// TestPageFormTakesTheZonesFocus: a form that arrives by F5, or is shown by the
+// host's SelectPage, while focus is in the page takes keys at once; one that
+// arrives after focus moved off the page does not steal it.
+func TestPageFormTakesTheZonesFocus(t *testing.T) {
+	p := newTestSheet("A", "B")
+	var page, seq int
+	p.OnLoadPage = func(pg, sq int) { page, seq = pg, sq }
+	arrive := func() *TextRow {
+		row := Text("Name", "", 10)
+		p.SetPageForm(page, seq, NewForm(row))
+		return row
+	}
+	typed := func(row *TextRow) bool {
+		p.HandleKey(tcell.NewEventKey(tcell.KeyRune, "z", tcell.ModNone))
+		return row.Value() == "z"
+	}
+	p.Show()
+	if first := arrive(); p.PageForm(0).Focused() || typed(first) {
+		t.Fatal("the first form took focus from the page list")
+	}
+	p.HandleKey(tuikittest.Key(tcell.KeyTab, tcell.ModNone))
+
+	p.HandleKey(tuikittest.Key(tcell.KeyF5, tcell.ModNone))
+	reloaded := arrive()
+	if !typed(reloaded) {
+		t.Error("after F5 the reloaded page ignored typing")
+	}
+	p.SelectPage(1)
+	if !typed(arrive()) {
+		t.Error("a page selected and loaded from the form ignored typing")
+	}
+	p.SelectPage(0)
+	if !p.PageForm(0).Focused() {
+		t.Error("a loaded page selected from the form is not focused")
+	}
+
+	p.HandleKey(tuikittest.Key(tcell.KeyF5, tcell.ModNone))
+	p.setZone(zoneButtons)
+	if arrive(); p.PageForm(0).Focused() {
+		t.Error("a form arriving late took focus from the button row")
 	}
 }
 
