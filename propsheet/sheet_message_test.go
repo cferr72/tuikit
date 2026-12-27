@@ -17,7 +17,8 @@ func sheetText(p *PropertySheet, s *tuikittest.Screen) string {
 	inner := p.InnerRect()
 	var b strings.Builder
 	for _, row := range strings.Split(s.Snapshot(), "\n")[inner.Y:inner.Bottom()] {
-		b.WriteString(strings.Trim(row, " │") + " ")
+		b.WriteString(strings.Trim(row, " │"))
+		b.WriteByte(' ')
 	}
 	return strings.Join(strings.Fields(b.String()), " ")
 }
@@ -132,7 +133,8 @@ func TestSheetLongPageErrorIsShownWhole(t *testing.T) {
 	var b strings.Builder
 	for _, row := range strings.Split(s.Snapshot(), "\n") {
 		if r := []rune(row); len(r) > x {
-			b.WriteString(strings.TrimRight(string(r[x:]), " │") + " ")
+			b.WriteString(strings.TrimRight(string(r[x:]), " │"))
+			b.WriteByte(' ')
 		}
 	}
 	got := strings.Join(strings.Fields(b.String()), " ")

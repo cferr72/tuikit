@@ -203,10 +203,11 @@ func TestButtonsRowKeepsHeldInputOnItsOriginalChild(t *testing.T) {
 			}
 			x, y := firstX+2, firstY
 			wantFirst := 1
-			if target == "gap" {
+			switch target {
+			case "gap":
 				x = first.Bounds().Right()
 				wantFirst = 0
-			} else if target == "disabled button" {
+			case "disabled button":
 				wantFirst = 0
 			}
 			row.HandleMouse(tuikittest.Press(x, y))
