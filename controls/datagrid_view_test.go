@@ -573,3 +573,47 @@ func TestDataGridNativeSortAcceptsUnnamedHeaders(t *testing.T) {
 		t.Fatal("supporting unnamed headers changed zero-order reset behavior")
 	}
 }
+
+// GridData.Compare orders the column it names, both ways and across a refresh;
+// blanks stay last, and every other column keeps the default order.
+func TestDataGridViewCompareOrdersItsColumn(t *testing.T) {
+	longestFirst := func(a, b string) int { return len(b) - len(a) }
+	rows := SliceRowSource{{"333", "10"}, {"", "9"}, {"4", "…"}, {"22", "8"}}
+	data := GridData{Columns: []string{"Own", "Default"}, Rows: rows, Sortable: true,
+		Compare: func(col int) func(a, b string) int {
+			if col == 0 {
+				return longestFirst
+			}
+			return nil
+		}}
+	column := func(g *DataGrid, col int) []string {
+		var out []string
+		for i := range rows {
+			out = append(out, g.Row(i)[col])
+		}
+		return out
+	}
+	check := func(g *DataGrid, col int, want ...string) {
+		t.Helper()
+		if got := column(g, col); !slices.Equal(got, want) {
+			t.Errorf("column %d = %q, want %q", col, got, want)
+		}
+	}
+	grid := NewDataGrid()
+	grid.SetView(data)
+	grid.SortByColumn(0)
+	check(grid, 0, "333", "22", "4", "")
+	grid.SortByColumn(0)
+	check(grid, 0, "4", "22", "333", "")
+	grid.SetView(grid.Data())
+	check(grid, 0, "4", "22", "333", "")
+	grid.SortByColumn(1)
+	check(grid, 1, "8", "9", "10", "…")
+
+	data.Compare = nil
+	grid.SetView(data)
+	grid.SortByColumn(0)
+	check(grid, 0, "4", "22", "333", "")
+	grid.SetView(GridData{Columns: data.Columns, Rows: SliceRowSource{{"9"}, {"10"}, {"8"}, {"7"}}, Sortable: true})
+	check(grid, 0, "7", "8", "9", "10")
+}

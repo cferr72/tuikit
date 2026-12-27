@@ -931,6 +931,9 @@ state and restores that identity; blocks/marks collapse as in DataGrid refresh.
 Explicit sorting instead uses SetSourceReordered to preserve marked rows.
 SortedGridSource uses the original source for no order, and PermutedSource for
 an active order, keeping source decorations without copying cell/row slices.
+GridData.Compare optionally gives a column its own ascending comparison (a
+version is not a decimal); nil, for the view or the column, is CompareTextCells.
+Blanks sort last either way, and the exported SortedGridSource never uses it.
 Native header sorting is the default only for a sortable SetView binding;
 OnHeaderClick still overrides it. Native cell-menu sort actions supplement
 OnMenuItems, separated from application actions by a divider. CanSort gates

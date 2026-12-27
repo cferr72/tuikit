@@ -35,24 +35,53 @@ type GridData struct {
 	RowKey         func(int) any
 	Sortable       bool
 	FillLastColumn bool
+	// Compare returns column col's ascending cell comparison, or nil for the
+	// default order (CompareTextCells), for a column whose text only looks
+	// numeric: a version "1.13" is not the decimal. It gets the cells as Rows
+	// holds them, never a blank one (NewTextCellKey's), which sorts last
+	// either way. It orders only; SetAutoAlign still reads the text.
+	Compare func(col int) func(a, b string) int
 }
 
 // SortedGridSource borrows the original source when no valid order is selected.
 // Otherwise it uses PermutedSource, preserving source decoration without copying cells.
+// It compares by CompareTextCells; GridData.Compare is SetView's.
 func SortedGridSource(columns []string, source RowSource, order GridSort) (RowSource, []int) {
+	return sortedGridSource(columns, source, order, nil)
+}
+
+func sortedGridSource(columns []string, source RowSource, order GridSort,
+	compare func(col int) func(a, b string) int) (RowSource, []int) {
 	col := order.columnIndex(columns)
 	if col < 0 {
 		return source, nil
 	}
+	var compareCells func(a, b string) int
+	if compare != nil {
+		compareCells = compare(col)
+	}
 	perm := make([]int, source.Len())
+	var cells []string // the raw text, for compareCells only
+	if compareCells != nil {
+		cells = make([]string, len(perm))
+	}
 	keys := make([]TextCellKey, len(perm))
 	for i := range perm {
 		perm[i] = i
 		if row := source.Row(i); col < len(row) {
 			keys[i] = NewTextCellKey(row[col])
+			if cells != nil {
+				cells[i] = row[col]
+			}
 		}
 	}
 	slices.SortStableFunc(perm, func(i, j int) int {
+		if compareCells != nil && keys[i].filled && keys[j].filled {
+			if order.Descending {
+				return compareCells(cells[j], cells[i])
+			}
+			return compareCells(cells[i], cells[j])
+		}
 		return CompareTextCells(keys[i], keys[j], order.Descending)
 	})
 	return PermutedSource{Src: source, Perm: perm}, perm
@@ -65,7 +94,7 @@ func (g *DataGrid) Data() GridData {
 		return GridData{}
 	}
 	return GridData{Columns: g.columns, Rows: g.baseRows, RowKey: g.rowKey,
-		Sortable: g.sortable, FillLastColumn: g.fillLastColumn}
+		Sortable: g.sortable, FillLastColumn: g.fillLastColumn, Compare: g.compare}
 }
 
 // Sort returns the remembered native order, retained even while showing errors.
@@ -76,7 +105,7 @@ func (g *DataGrid) ordered(data GridData) (RowSource, []int) {
 	if !data.Sortable {
 		order = GridSort{}
 	}
-	return SortedGridSource(data.Columns, data.Rows, order)
+	return sortedGridSource(data.Columns, data.Rows, order, data.Compare)
 }
 
 func sourceIndex(perm []int, row int) int {
@@ -220,6 +249,7 @@ func (g *DataGrid) applyOrderedRows(data GridData, shown RowSource, perm []int) 
 
 func (g *DataGrid) setViewData(data GridData, perm []int) {
 	g.baseRows, g.rowKey, g.sortable, g.perm = data.Rows, data.RowKey, data.Sortable, perm
+	g.compare = data.Compare
 	g.pendingSort = nil
 	col := -1
 	if data.Sortable {

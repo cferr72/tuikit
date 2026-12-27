@@ -271,6 +271,7 @@ type DataGrid struct {
 	order       GridSort
 	perm        []int
 	pendingSort *GridSort
+	compare     func(col int) func(a, b string) int // GridData.Compare
 
 	// rowClicks pairs fresh presses on one data row for OnRowDoubleClick; a new
 	// row set resets it.
@@ -454,6 +455,7 @@ func (g *DataGrid) resetView(columns []string, rows RowSource, errorMode bool) {
 	}
 	g.DismissOverlay()
 	g.baseRows, g.rowKey, g.sortable, g.perm = nil, nil, false, nil
+	g.compare = nil
 	g.pendingSort = nil
 	g.columns = columns
 	g.colKeys = nil
