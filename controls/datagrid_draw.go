@@ -157,7 +157,9 @@ func (g *DataGrid) drawHeaderSeparator(s tcell.Screen, style tcell.Style) {
 // horizontal bar belongs. Measurements are in characters, not column counts:
 // columns differ in width, so a column-counting thumb would jump past a wide one.
 func (g *DataGrid) hScrollbar() (x, y, w, total, visible, offset int, ok bool) {
-	if g.rect.H < 3 || len(g.colWidths) == 0 {
+	// columnsFit leaves out what a filled last column was stretched by, which
+	// beside the vertical bar reaches one cell too far.
+	if g.rect.H < 3 || len(g.colWidths) == 0 || g.columnsFit() {
 		return 0, 0, 0, 0, 0, 0, false
 	}
 	gutter := g.gutterWidth()
@@ -167,7 +169,6 @@ func (g *DataGrid) hScrollbar() (x, y, w, total, visible, offset int, ok bool) {
 		// that fits the last column into the full width still hid its right edge.
 		visible--
 	}
-	// columnsFit asks the same question for the scroll; keep the two in step.
 	for i, cw := range g.colWidths {
 		total += cw
 		if i < g.scrollCol {
