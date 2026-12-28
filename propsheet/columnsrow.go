@@ -39,6 +39,7 @@ func Columns(columns ...FormColumn) *ColumnsRow {
 	stops := make([]core.FocusStop[int], len(columns))
 	for i, column := range columns {
 		form := NewForm(column.Rows...)
+		form.nested = true
 		r.forms = append(r.forms, form)
 		stops[i] = core.FocusStop[int]{ID: i, Control: columnFocus{form}, Available: func() bool {
 			return form.hasFocusableRows()
@@ -213,8 +214,14 @@ func (r *ColumnsRow) HandleMouse(ev *tcell.EventMouse) bool {
 			r.gesture.Release()
 		}
 	}
+	wheel := ev.Buttons()&(tcell.WheelUp|tcell.WheelDown|tcell.WheelLeft|tcell.WheelRight) != 0
 	for i, form := range r.forms {
 		if form.Bounds().Contains(ev.Position()) {
+			if wheel {
+				// Declined when nothing in the column scrolls, for the form
+				// around this row; and the wheel never moves the focus.
+				return form.HandleMouse(ev)
+			}
 			r.gesture.Arm(ev, i)
 			r.focus.Select(i)
 			if ev.Buttons() == tcell.Button1 {

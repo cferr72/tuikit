@@ -328,3 +328,68 @@ func TestColumnsOverlayOwnsThePressOverFollowingRows(t *testing.T) {
 		t.Fatal("a fresh press did not reach the uncovered checkbox")
 	}
 }
+
+// tallColumnsForm is a five-line form over ten rows of two columns each, on
+// its first row.
+func tallColumnsForm() *Form {
+	rows := make([]Row, 10)
+	for i := range rows {
+		rows[i] = Columns(
+			FormColumn{MinWidth: 10, Rows: []Row{NewFieldRow(widgets.NewCheckBox("left"))}},
+			FormColumn{MinWidth: 10, Rows: []Row{NewFieldRow(widgets.NewCheckBox("right"))}})
+	}
+	form := NewForm(rows...)
+	form.SetBounds(0, 0, 40, 5)
+	form.Focus(true)
+	form.Draw(tuikittest.NewScreen(40, 5))
+	return form
+}
+
+// A column with nothing to scroll once swallowed the wheel and PgUp/PgDn, so
+// a form taller than its room did not scroll under the pointer or the focus.
+func TestColumnsWithNothingToScrollLeaveScrollingToTheForm(t *testing.T) {
+	form := tallColumnsForm()
+	form.HandleMouse(tcell.NewEventMouse(25, 2, tcell.WheelDown, tcell.ModNone))
+	if form.scroll == 0 {
+		t.Error("the wheel over a column did not scroll the form")
+	}
+	if row := form.FocusedRow().(*ColumnsRow); row.focus.Selected() != 0 {
+		t.Error("the wheel moved the focus to the column under the pointer")
+	}
+	form.HandleMouse(tcell.NewEventMouse(25, 2, tcell.WheelUp, tcell.ModNone))
+	if form.scroll != 0 {
+		t.Errorf("scroll = %d after wheeling back up, want 0", form.scroll)
+	}
+
+	form = tallColumnsForm()
+	form.HandleKey(tuikittest.Key(tcell.KeyPgDn))
+	if form.scroll == 0 {
+		t.Error("PgDn inside a column did not scroll the form")
+	}
+	form.HandleKey(tuikittest.Key(tcell.KeyPgUp))
+	if form.scroll != 0 {
+		t.Errorf("scroll = %d after PgUp, want 0", form.scroll)
+	}
+}
+
+// A column that is itself taller than its room keeps the wheel until it
+// reaches its end.
+func TestColumnsScrollTheirOwnOverflowFirst(t *testing.T) {
+	row := Columns(FormColumn{MinWidth: 10, Rows: []Row{
+		Note("one"), Note("two"), Note("three"), Note("four"), NewFieldRow(widgets.NewCheckBox("five"))}})
+	row.Height(20)
+	row.SetDrawHeight(3)
+	row.Layout(0, 0, 20)
+	wheel := func() bool {
+		return row.HandleMouse(tcell.NewEventMouse(2, 1, tcell.WheelDown, tcell.ModNone))
+	}
+	// Five lines in three: two ticks to the end.
+	for i := 1; i <= 2; i++ {
+		if !wheel() || row.forms[0].scroll != i {
+			t.Fatalf("tick %d left the overflowing column at %d", i, row.forms[0].scroll)
+		}
+	}
+	if wheel() {
+		t.Error("a column at its end claimed the wheel")
+	}
+}
