@@ -221,3 +221,18 @@ func TestAltClickExtendsLikeShiftClick(t *testing.T) {
 		})
 	}
 }
+
+// TestRightClickOnARowJustUnmarkedCollapses: a Ctrl+click that unpicks a row
+// leaves the cursor on it, so a right-click there must read the marks, not the
+// cursor's rectangle. Otherwise the menu opened on the row acts on the others.
+func TestRightClickOnARowJustUnmarkedCollapses(t *testing.T) {
+	g := newMarkSelectGrid()
+	clickGridRow(g, 1, tcell.ModNone)
+	clickGridRow(g, 3, tcell.ModCtrl)
+	clickGridRow(g, 3, tcell.ModCtrl)
+	wantRows(t, g, []int{1}, "Ctrl+click twice on the same row")
+
+	x, y := rowXY(g, 3)
+	g.HandleMouse(tcell.NewEventMouse(x, y, tcell.Button2, tcell.ModNone))
+	wantRows(t, g, []int{3}, "right-click on the row just unmarked")
+}
