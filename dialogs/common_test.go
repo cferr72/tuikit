@@ -212,3 +212,46 @@ func TestFitMessageCapsParagraphsToTheScreen(t *testing.T) {
 		t.Errorf("last line = %q, want the gap folded away: \"three four\"", lines[1])
 	}
 }
+
+// A screen narrower than a dialog's minimum width clamps the box, and the
+// message was still wrapped to the minimum: the end of every line was cut, in
+// a 78-column confirmation from 77 columns down.
+func TestMessagesWrapToAClampedDialog(t *testing.T) {
+	const msg = "Delete table public.orders_archive? This cannot be undone. " +
+		"Every index, trigger and policy on it goes too, and its data with them."
+	for _, sw := range []int{77, 60, 43, 30} {
+		scr := tuikittest.NewScreen(sw, 40)
+		confirm := withScreen(NewConfirmDialog(), scr)
+		confirm.ShowConfirm("T", msg, func(bool) {})
+		typed := withScreen(NewTypedConfirmDialog(), scr)
+		typed.ShowTypedConfirm("T", msg, "x", func(bool) {})
+		alert := withScreen(NewAlertDialog(), scr)
+		alert.ShowAlert("T", msg)
+		prompt := withScreen(NewPromptDialog(), scr)
+		prompt.ShowPrompt("T", msg, "Name:", "", nil)
+		progress := withScreen(NewProgressDialog(), scr)
+		progress.ShowUninterruptible("T", msg, msg)
+
+		for _, c := range []struct {
+			name  string
+			lines []string
+			room  int
+		}{
+			{"confirm", confirm.msgLines, confirm.InnerRect().W - 2},
+			{"typed confirm", typed.msgLines, typed.InnerRect().W - 2},
+			{"alert", alert.msgLines, alert.InnerRect().W - 2},
+			{"prompt", prompt.msgLines, prompt.InnerRect().W - 2},
+			{"progress", progress.msgLines, progress.InnerRect().W - 2 - progress.indent()},
+			{"progress reason", progress.reasonLines, progress.InnerRect().W - 2},
+		} {
+			if got := strings.Join(c.lines, " "); got != msg {
+				t.Errorf("%d columns, %s: lines hold %q, want the whole message", sw, c.name, got)
+			}
+			for _, l := range c.lines {
+				if w := core.DisplayWidth(l); w > c.room {
+					t.Errorf("%d columns, %s: line %q is %d wide, room for %d", sw, c.name, l, w, c.room)
+				}
+			}
+		}
+	}
+}
