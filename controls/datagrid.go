@@ -349,6 +349,10 @@ type DataGrid struct {
 	// cell activates on double-click, or Enter while the parent row is focused.
 	// The row is not part of the source or data selection.
 	OnParentClick func()
+	// ShowParentRow shows the parent row even when the palette does not
+	// (GridShowParentRow): a host listing a navigable hierarchy. OnParentClick
+	// is still required.
+	ShowParentRow bool
 	// CanNavigateParent gates the action, not the display. Nil permits it.
 	CanNavigateParent func() bool
 }

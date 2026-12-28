@@ -7,7 +7,7 @@ import (
 )
 
 func (g *DataGrid) parentRowConfigured() bool {
-	return theme.Active().GridShowParentRow && g.OnParentClick != nil && len(g.columns) > 0
+	return (theme.Active().GridShowParentRow || g.ShowParentRow) && g.OnParentClick != nil && len(g.columns) > 0
 }
 
 func (g *DataGrid) parentRowVisible() bool {
