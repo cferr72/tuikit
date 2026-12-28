@@ -477,15 +477,18 @@ func (g *DataGrid) press(ev *tcell.EventMouse) (z gridZone, doubleRow int) {
 	if canBlockSelect && g.inGutter(mx) {
 		return g.rowHeaderPress(ev, row), doubleRow
 	}
+	col, onCol := g.colAt(mx)
+	if canBlockSelect && !onCol {
+		// Blank space beside the columns selects nothing, so it is no half of a
+		// double-click either: the host would act on the row the cursor is on.
+		g.rowClicks.Reset()
+		return gridInert, doubleRow
+	}
 	if g.rowDoubleClicked(ev, row) {
 		doubleRow = row
 	}
 	prevRow := g.selRow
 	if canBlockSelect {
-		col, ok := g.colAt(mx)
-		if !ok {
-			return gridInert, doubleRow
-		}
 		if ev.Modifiers()&tcell.ModCtrl != 0 {
 			// Chrome has no data selection for markRow to seed.
 			g.markRow(row)
@@ -520,7 +523,7 @@ func (g *DataGrid) press(ev *tcell.EventMouse) (z gridZone, doubleRow int) {
 	g.parentFocused = false
 	g.selRow = row
 	if g.cellCursor {
-		if col, ok := g.colAt(mx); ok {
+		if onCol {
 			g.toggleRow, g.toggleCol = row, col
 			g.selCol = col
 			// Select, then activate, as the keyboard does: without the select, a
