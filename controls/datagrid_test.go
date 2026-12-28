@@ -541,3 +541,29 @@ func TestDataGridGrowingTheViewReclampsTheScroll(t *testing.T) {
 		t.Errorf("scrollRow = %d after growing to 15 rows, want 5 (the last top row that fills the view)", g.ScrollRow())
 	}
 }
+
+// TestNoHScrollbarForAFilledLastColumnBesideTheVerticalBar: the stretch of the
+// last column reaches under the vertical scrollbar. That one cell is no content
+// to scroll to, so no horizontal bar is drawn while the columns' own widths fit.
+func TestNoHScrollbarForAFilledLastColumnBesideTheVerticalBar(t *testing.T) {
+	grid := func(value string) *DataGrid {
+		g := NewDataGrid()
+		g.SetFillLastColumn(true)
+		g.SetBounds(0, 0, 40, 10)
+		rows := make([][]string, 30)
+		for i := range rows {
+			rows[i] = []string{"name", value}
+		}
+		g.SetData([]string{"Property", "Value"}, rows)
+		if !g.showsVScrollbar() {
+			t.Fatal("no vertical scrollbar, so nothing to test")
+		}
+		return g
+	}
+	if _, _, _, total, visible, _, ok := grid("short").hScrollbar(); ok {
+		t.Errorf("a horizontal scrollbar for columns that fit (total %d, visible %d)", total, visible)
+	}
+	if _, _, _, _, _, _, ok := grid(strings.Repeat("x", 38)).hScrollbar(); !ok {
+		t.Error("no horizontal scrollbar for a last column wider than the grid")
+	}
+}
