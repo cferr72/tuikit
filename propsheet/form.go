@@ -67,6 +67,10 @@ type Form struct {
 
 	// pane: the form is drawn in a panel, not a dialog; see SetPane.
 	pane bool
+
+	// nested: the form is a column of a ColumnsRow, whose own form scrolls too;
+	// see scrollTo.
+	nested bool
 }
 
 // NewForm creates a Form from an initial set of rows; order is tab order and
@@ -731,6 +735,15 @@ func (f *Form) OverlayActive() bool {
 // scroll, active row popups or mouse capture. Hosts call it for external keys.
 func (f *Form) DismissPreview() { f.staticTip.row = nil }
 
+// scrollTo scrolls to line and reports whether the wheel or key that asked is
+// used up. A nested form that did not move declines it, so that the form
+// around it scrolls instead; any other form owns it either way.
+func (f *Form) scrollTo(line int) bool {
+	moved := line != f.scroll
+	f.scroll = line
+	return moved || !f.nested
+}
+
 // HandleKey forwards to the focused row first; if it doesn't consume the
 // event, Tab/Backtab/Up/Down move focus and PgUp/PgDn scroll.
 func (f *Form) HandleKey(ev *tcell.EventKey) bool {
@@ -757,14 +770,12 @@ func (f *Form) HandleKey(ev *tcell.EventKey) bool {
 			// position (DrawOverlay draws every row's overlay every frame). Swallow the key.
 			return true
 		}
-		f.scroll = min(f.maxScroll(f.contentWidth()), f.scroll+max(1, f.rect.H/2))
-		return true
+		return f.scrollTo(min(f.maxScroll(f.contentWidth()), f.scroll+max(1, f.rect.H/2)))
 	case tcell.KeyPgUp:
 		if f.OverlayActive() {
 			return true
 		}
-		f.scroll = max(0, f.scroll-max(1, f.rect.H/2))
-		return true
+		return f.scrollTo(max(0, f.scroll-max(1, f.rect.H/2)))
 	}
 	return false
 }
@@ -800,11 +811,9 @@ func (f *Form) HandleMouse(ev *tcell.EventMouse) bool {
 			}
 		}
 		if ev.Buttons() == tcell.WheelUp {
-			f.scroll = max(0, f.scroll-core.WheelRows)
-		} else {
-			f.scroll = min(f.maxScroll(f.contentWidth()), f.scroll+core.WheelRows)
+			return f.scrollTo(max(0, f.scroll-core.WheelRows))
 		}
-		return true
+		return f.scrollTo(min(f.maxScroll(f.contentWidth()), f.scroll+core.WheelRows))
 	}
 	// A release (or plain motion) ends the gesture and goes to the rows whose
 	// latches it lets go: the focused row, scrolled off or not, and the row the
