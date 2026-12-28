@@ -512,7 +512,14 @@ func (d *FileDialog) confirmChoice() {
 		d.chooseMarked()
 		return
 	}
-	name := strings.TrimSpace(d.nameField.Value())
+	// Likewise the name of a listed file, as picking its row or completing it
+	// writes it: trimmed or parsed as a list, " a.sql" or "q".sql named another.
+	value := d.nameField.Value()
+	if slices.ContainsFunc(d.entries, func(e FileEntry) bool { return !e.IsDir && e.Name == value }) {
+		d.finish(d.FileSystem().Join(d.dir, value))
+		return
+	}
+	name := strings.TrimSpace(value)
 	if d.multi() && strings.HasPrefix(name, `"`) {
 		names, ok := quotedNames(name)
 		if !ok {
