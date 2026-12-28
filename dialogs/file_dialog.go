@@ -45,8 +45,9 @@ const (
 // Folder mode), with shell-style Tab completion on both text fields. It reaches
 // the filesystem only through a FileSystem (no os/filepath calls, no SQL Server
 // knowledge), so one instance serves local (ShowOpen/ShowSave/ShowFolder) and
-// remote (ShowOpenOn/ShowSaveOn) hosts. ShowNativeFolder (folder_picker.go)
-// prefers the desktop's own folder picker and falls back to ShowFolder.
+// remote (ShowOpenOn/ShowSaveOn) hosts. The ShowNative* methods
+// (native_picker.go) prefer the desktop's own picker for local paths and fall
+// back to this dialog.
 type FileDialog struct {
 	ModalDialog
 
@@ -94,7 +95,10 @@ type FileDialog struct {
 	focus    int
 	btnFocus int
 
-	// nativePending is set while ShowNativeFolder's desktop picker is up.
+	// NoNative makes every ShowNative* show this dialog instead of the desktop's
+	// picker: a host's user preference.
+	NoNative bool
+	// nativePending is set while a ShowNative* desktop picker is up.
 	nativePending bool
 
 	// OnChoose fires once the user confirms a file (Open) or destination path

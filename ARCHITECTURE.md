@@ -1241,9 +1241,9 @@ tuikit/
 │               Ctrl/Shift+click, Space, Shift+cursor keys, Ctrl+A mark files,
 │               Ctrl+cursor keys move keeping the marks; listed quoted in the
 │               name field, whose last open name Tab completes), ShowFolder
-│               (directory-only browsing), folder_picker.go (ShowNativeFolder:
-│               the desktop folder picker on the host's Runner, one at a time,
-│               falling back to ShowFolder), and
+│               (directory-only browsing), native_picker.go (ShowNativeOpen/
+│               OpenMulti/Save/Folder: the desktop's own picker on the host's
+│               Runner, one at a time, falling back to this dialog), and
 │               file_system.go:
 │               the FileSystem it browses (LocalFileSystem by default; Windows/
 │               Posix path rules for a remote one — see ShowOpenOn/ShowSaveOn,
