@@ -162,12 +162,12 @@ func (d *ProgressDialog) fit() {
 	// wrapped whole and the message gets what is left.
 	d.reasonLines = nil
 	if d.reason != "" {
-		d.reasonLines = core.WrapText(d.reason, w-messageBoxOverhead)
+		d.reasonLines = core.WrapText(d.reason, d.contentWidth(w))
 		if maxLines > 0 {
 			maxLines = max(1, maxLines-len(d.reasonLines))
 		}
 	}
-	contentW := max(1, w-messageBoxOverhead-d.indent())
+	contentW := max(1, d.contentWidth(w)-d.indent())
 	if maxLines > 0 {
 		d.msgLines = core.WrapTextLimit(d.message, contentW, maxLines)
 	} else {

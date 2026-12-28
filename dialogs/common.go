@@ -138,6 +138,18 @@ const messageBoxOverhead = 4
 // sentence.
 const maxMessageWidthNum, maxMessageWidthDen = 2, 3
 
+// contentWidth is the columns a message gets in a dialog asking for w: recentre
+// clamps the box to a screen narrower than w, and text wrapped to the width
+// asked for would lose the end of every line.
+func (d *ModalDialog) contentWidth(w int) int {
+	if d.screen != nil {
+		if sw, _ := d.screen.Size(); sw > 0 {
+			w = min(w, sw)
+		}
+	}
+	return max(1, w-messageBoxOverhead)
+}
+
 // fitMessage sizes a dialog to its message: wide enough for one line when that
 // fits within 2/3 of the screen width, else word-wrapped onto more lines. minW is
 // the width floor (room for title and button row); baseH is the total height with
@@ -156,7 +168,7 @@ func (d *ModalDialog) fitMessage(message string, minW, baseH int) (w, h int, lin
 			}
 		}
 	}
-	contentW := w - messageBoxOverhead
+	contentW := d.contentWidth(w)
 	maxLines := 0
 	if d.screen != nil {
 		if _, sh := d.screen.Size(); sh > 0 {
