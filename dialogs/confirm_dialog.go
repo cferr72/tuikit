@@ -159,21 +159,22 @@ func (d *ConfirmDialog) show(title, message string, buttons []string, answers []
 	d.answers = answers
 	d.escape = escape
 	d.onAnswer = onAnswer
-	w, h, lines := d.fitMessage(message, confirmDialogMinW, confirmDialogBaseH)
+	w, h, lines := d.fitMessage(message, confirmDialogMinW, confirmDialogBaseH+d.optionHeight())
 	d.msgLines = lines
-	d.SetSize(w, h+d.optionHeight())
+	d.SetSize(w, h)
 	d.ModalDialog.Show()
 }
 
 // Relayout re-wraps the message for the new screen width, then recentres.
 func (d *ConfirmDialog) Relayout() {
-	w, h, lines := d.fitMessage(d.message, confirmDialogMinW, confirmDialogBaseH)
+	w, h, lines := d.fitMessage(d.message, confirmDialogMinW, confirmDialogBaseH+d.optionHeight())
 	d.msgLines = lines
-	d.SetSize(w, h+d.optionHeight())
+	d.SetSize(w, h)
 }
 
 // optionHeight is the extra height a showing with a checkbox needs: a blank
-// line and the box itself.
+// line and the box itself. It is part of fitMessage's base height, so that a
+// message cut to the screen leaves the box its row above the separator.
 func (d *ConfirmDialog) optionHeight() int {
 	if d.option == nil {
 		return 0

@@ -1,6 +1,7 @@
 package dialogs
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/gdamore/tcell/v3"
@@ -260,5 +261,31 @@ func TestConfirmScriptDefaultNoOpensOnNo(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// A message long enough to be cut to the screen once took the checkbox's rows
+// too: the separator was drawn over the box, so an option such as "Drop with
+// CASCADE" was on the keyboard's path but not on the screen.
+func TestConfirmOptionStaysVisibleUnderALongMessage(t *testing.T) {
+	msg := strings.Repeat("word ", 400)
+	for _, h := range []int{24, 16, 12} {
+		scr := tuikittest.NewScreen(120, 60)
+		d := withScreen(NewConfirmDialog(), scr)
+		check := func(when string) {
+			t.Helper()
+			scr.Clear()
+			d.Draw(scr)
+			if _, y, ok := scr.Find("Drop with CASCADE"); !ok || y >= d.ButtonRowY()-1 {
+				t.Errorf("%d rows, %s: checkbox found %v at row %d, want above the separator at %d",
+					h, when, ok, y, d.ButtonRowY()-1)
+			}
+		}
+		d.ShowConfirmOption("Delete", msg, "Drop with CASCADE", false, func(bool, bool) {})
+		scr.SetSize(80, h)
+		d.Relayout()
+		check("after a resize")
+		d.ShowConfirmOption("Delete", msg, "Drop with CASCADE", false, func(bool, bool) {})
+		check("shown")
 	}
 }
