@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -624,5 +626,37 @@ func TestFileDialogMultiOpensAHugeMarkedSetQuickly(t *testing.T) {
 	}
 	if len(got) != 50000 || got[49999] != `C:\Backup\q49999.sql` {
 		t.Fatalf("chose %d files, last %q", len(got), got[len(got)-1])
+	}
+}
+
+// A file picked in the list opens under its own name from the Open button and
+// the name field too, though typed text is trimmed and parsed for a quoted list.
+func TestFileDialogOpensThePickedNameAsListed(t *testing.T) {
+	names := []string{" a.sql", "a.sql ", `"q".sql`, `"q" "r"`}
+	if runtime.GOOS == "windows" {
+		names = names[:1] // Windows allows neither a quote nor a trailing space
+	}
+	for _, name := range names {
+		for _, multi := range []bool{false, true} {
+			dir := t.TempDir()
+			want := filepath.Join(dir, name)
+			if err := os.WriteFile(want, nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			var got string
+			d := NewFileDialog()
+			if multi {
+				d.ShowOpenMulti("Open", dir, func(paths []string) { got = strings.Join(paths, "|") })
+			} else {
+				d.ShowOpen("Open", dir, func(path string) { got = path })
+			}
+			d.selectByName(name)
+			d.syncNameFromSelection()
+			d.setFocus(ffName)
+			d.confirmFocused()
+			if got != want {
+				t.Errorf("%q, multi %v: opened %q, want %q", name, multi, got, want)
+			}
+		}
 	}
 }
