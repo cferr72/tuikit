@@ -150,3 +150,31 @@ func TestShowValueFromADoubleClickLeavesNoPressLatched(t *testing.T) {
 		t.Errorf("fired %v, want [0 2]: a press latch outlived the popup", *got)
 	}
 }
+
+// TestADoubleClickBesideTheColumnsFiresNothing: a press right of the last
+// column selects no cell, so a double-click there must not report its row. The
+// host would act on the row the cursor is still on.
+func TestADoubleClickBesideTheColumnsFiresNothing(t *testing.T) {
+	g, got := newDoubleClickGrid()
+	x := g.rect.X
+	for _, w := range g.colWidths {
+		x += w
+	}
+	if x >= g.rect.Right() {
+		t.Fatalf("the columns end at %d, leaving no blank space before %d", x, g.rect.Right())
+	}
+	for range 2 {
+		g.HandleMouse(tcell.NewEventMouse(x, 2+1, tcell.Button1, tcell.ModNone))
+		g.HandleMouse(tcell.NewEventMouse(x, 2+1, tcell.ButtonNone, tcell.ModNone))
+	}
+	if len(*got) != 0 {
+		t.Errorf("fired %v for a double-click beside the columns", *got)
+	}
+
+	// Nor does such a press make half of a pair with one on a cell.
+	pressRow(g, 1, tcell.ModNone)
+	releaseRow(g, 1)
+	if len(*got) != 0 {
+		t.Errorf("fired %v for one press beside the columns and one on a cell", *got)
+	}
+}
