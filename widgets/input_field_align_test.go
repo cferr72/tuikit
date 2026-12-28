@@ -85,3 +85,24 @@ func TestInputFieldRightAlignedClickMapsToTheDrawnCharacter(t *testing.T) {
 		t.Errorf("click on the bracket put the caret at %d, want 2", got)
 	}
 }
+
+// A right-aligned field made wide enough for its value shows all of it: its
+// end-of-value caret is on the bracket, so no column is kept for one.
+func TestInputFieldRightAlignedWidenedShowsEveryDigit(t *testing.T) {
+	for _, c := range []struct {
+		w    int
+		want string
+	}{{5, "23456"}, {6, "123456"}, {7, " 123456"}} {
+		f := NewInputField("", 4, false)
+		f.SetInputKind(InputDigits)
+		f.SetBounds(0, 0)
+		f.SetValue("123456")
+		f.SetWidth(c.w)
+
+		s := tuikittest.NewScreen(12, 1)
+		f.Draw(s)
+		if got := boxText(s, c.w); got != c.want {
+			t.Errorf("widened to %d: box = %q, want %q", c.w, got, c.want)
+		}
+	}
+}

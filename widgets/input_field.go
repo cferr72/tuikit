@@ -105,7 +105,7 @@ func (f *InputField) SetWidth(w int) {
 	}
 	f.rect.W = w
 	runes := f.displayRunes()
-	if last := core.ColumnOfRune(runes, len(runes)) - f.rect.W + 1; f.scroll > last {
+	if last := core.ColumnOfRune(runes, len(runes)) - f.rect.W + f.endCaretCells(); f.scroll > last {
 		f.scroll = max(0, last)
 	}
 }
