@@ -111,6 +111,26 @@ func boolCount(v bool) int {
 	return 0
 }
 
+func TestShowParentRowOverridesPalette(t *testing.T) {
+	parentPalette(t, theme.Default)
+	for _, show := range []bool{false, true} {
+		g := newTestDataGrid()
+		calls := 0
+		g.OnParentClick = func() { calls++ }
+		g.ShowParentRow = show
+		g.SetData([]string{"Name", "Type"}, [][]string{{"a", "Folder"}})
+		s := tuikittest.NewScreen(40, 10)
+		g.Draw(s)
+		if got := strings.HasPrefix(screenRow(s, 1, 0, 40), " /.."); got != show {
+			t.Fatalf("ShowParentRow=%v: parent row drawn=%v", show, got)
+		}
+		parentDoubleClick(g, 1, 1)
+		if calls != boolCount(show) {
+			t.Fatalf("ShowParentRow=%v: calls=%d", show, calls)
+		}
+	}
+}
+
 func TestParentRowWidthLiveAndRawData(t *testing.T) {
 	p := theme.Default
 	p.GridShowParentRow = true
