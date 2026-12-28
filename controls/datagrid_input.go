@@ -18,8 +18,13 @@ func (g *DataGrid) selectionScreenPos() (x, y int) {
 }
 
 // selectionContains reports whether (row, col) is within the current selection,
-// so right-click preserves an existing block selection instead of collapsing it.
+// so right-click preserves an existing selection instead of collapsing it. With
+// rows marked by Ctrl+click only the marks count: the cursor also rests on a row
+// a Ctrl+click has just unmarked.
 func (g *DataGrid) selectionContains(row, col int) bool {
+	if g.marking {
+		return g.rowMarked(row)
+	}
 	r0, c0, r1, c1 := g.SelectionBounds()
 	return row >= r0 && row <= r1 && col >= c0 && col <= c1
 }
@@ -387,7 +392,7 @@ func (g *DataGrid) HandleMouse(ev *tcell.EventMouse) bool {
 		if row := g.rowAtY(my); g.cellCursor && row >= 0 {
 			if col, ok := g.colAt(mx); ok {
 				g.parentFocused = false
-				if !g.selectionContains(row, col) && !g.rowMarked(row) {
+				if !g.selectionContains(row, col) {
 					prevRow := g.selRow
 					g.selRow, g.selCol = row, col
 					g.blockSelecting = false
